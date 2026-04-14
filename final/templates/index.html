@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ledger Reconciliation Tool</title>
+  <meta name="description" content="Customer & Creditor Ledger Reconciliation tool – Upload any Excel ledger and get instant invoice matching, ageing reports, and exception analysis." />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── Navigation ────────────────────────────────────────────────────── -->
+<nav>
+  <a class="nav-brand" href="#" id="navBrand">
+    <div class="logo-icon">📊</div>
+    ReconPro
+  </a>
+  <div class="nav-right">
+    <span class="nav-badge">FY 2024-25</span>
+    <button class="btn btn-ghost" id="newUploadBtn" onclick="resetToUpload()" style="display:none">↑ New Upload</button>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- UPLOAD PAGE                                                        -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<section class="hero" id="uploadPage">
+
+  <div class="hero-eyebrow">
+    <span>⚡</span> AI-powered Reconciliation Engine
+  </div>
+
+  <h1>Ledger Reconciliation<br>&amp; Ageing Analysis</h1>
+
+  <p>Upload any customer or creditor Excel ledger. The engine will automatically normalise data, match credits to invoices, and produce 4 audit-ready reports in seconds.</p>
+
+  <!-- Drop Zone -->
+  <div class="upload-zone" id="dropZone">
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+    <div class="upload-icon">📂</div>
+    <h3 id="dropTitle">Drag &amp; drop your ledger file here</h3>
+    <p>or click to browse</p>
+    <span class="file-tag">.xlsx</span>
+    <span class="file-tag">.xls</span>
+    <span class="file-tag">.csv</span>
+  </div>
+
+  <button class="upload-btn" id="uploadBtn" onclick="startUpload()" disabled>
+    <span>🚀</span> Process Ledger
+  </button>
+
+  <!-- Progress -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar-outer">
+      <div class="progress-bar-inner" id="progressBar"></div>
+    </div>
+    <p class="progress-label" id="progressLabel">Uploading file…</p>
+  </div>
+
+  <!-- Error -->
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- Process steps -->
+  <div class="steps-row">
+    <div class="step-pill"><span class="num">1</span> Data Upload</div>
+    <div class="step-pill"><span class="num">2</span> Normalisation</div>
+    <div class="step-pill"><span class="num">3</span> Categorisation</div>
+    <div class="step-pill"><span class="num">4</span> Invoice ID</div>
+    <div class="step-pill"><span class="num">5</span> Credit Matching</div>
+    <div class="step-pill"><span class="num">6</span> Ageing Report</div>
+    <div class="step-pill"><span class="num">7</span> Exception Report</div>
+  </div>
+
+</section>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<!-- DASHBOARD                                                          -->
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<div id="dashboard">
+
+  <!-- Header -->
+  <div class="dash-header">
+    <div class="dash-meta">
+      <h2 id="dashTitle">Reconciliation Report</h2>
+      <p id="dashMeta">—</p>
+    </div>
+    <div class="dash-actions">
+      <a href="/download" class="btn btn-primary" id="downloadBtn" target="_blank">
+        ⬇ Download All Reports (Excel)
+      </a>
+      <button class="btn btn-ghost" onclick="resetToUpload()">↑ Upload Another File</button>
+    </div>
+  </div>
+
+  <!-- KPI Grid -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card teal">
+      <div class="kpi-icon">📋</div>
+      <div class="kpi-label">Total Invoices</div>
+      <div class="kpi-value" id="kTotal">—</div>
+    </div>
+    <div class="kpi-card gold">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Invoice Amount</div>
+      <div class="kpi-value small" id="kAmt">—</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-icon">⏳</div>
+      <div class="kpi-label">Outstanding</div>
+      <div class="kpi-value small" id="kOutstanding">—</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-icon">✅</div>
+      <div class="kpi-label">Credits Applied</div>
+      <div class="kpi-value small" id="kCredits">—</div>
+    </div>
+    <div class="kpi-card purple">
+      <div class="kpi-icon">🔍</div>
+      <div class="kpi-label">Unadjusted Credits</div>
+      <div class="kpi-value" id="kUnmatched">—</div>
+      <div class="kpi-sub" id="kUnmatchedAmt">—</div>
+    </div>
+    <div class="kpi-card teal">
+      <div class="kpi-icon">⚠️</div>
+      <div class="kpi-label">Quality Issues</div>
+      <div class="kpi-value" id="kQuality">—</div>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="tab-recon" onclick="switchTab('tab-recon',this)">
+      📄 Invoice Reconciliation <span class="tab-count" id="tcRecon">0</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-ageing" onclick="switchTab('tab-ageing',this)">
+      📅 Ageing Report <span class="tab-count" id="tcAgeing">0</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-unmatched" onclick="switchTab('tab-unmatched',this)">
+      🔗 Unadjusted Credits <span class="tab-count" id="tcUnmatched">0</span>
+    </button>
+    <button class="tab-btn" data-tab="tab-quality" onclick="switchTab('tab-quality',this)">
+      🚨 Data Quality <span class="tab-count" id="tcQuality">0</span>
+    </button>
+  </div>
+
+  <div class="tab-content">
+
+    <!-- ── Tab 1: Invoice Reconciliation ───────────────────────────── -->
+    <div class="tab-panel active" id="tab-recon">
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <span class="table-title">Invoice vs Adjustments</span>
+          <input class="search-box" type="text" placeholder="🔍 Search invoices…" oninput="filterTable('reconTable',this.value)" />
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table" id="reconTable">
+            <thead>
+              <tr>
+                <th onclick="sortTable('reconTable',0)">Invoice Ref ↕</th>
+                <th onclick="sortTable('reconTable',1)">Voucher No ↕</th>
+                <th onclick="sortTable('reconTable',2)">Date ↕</th>
+                <th onclick="sortTable('reconTable',3)">Buyer/Supplier ↕</th>
+                <th onclick="sortTable('reconTable',4)">Invoice Amt ↕</th>
+                <th onclick="sortTable('reconTable',5)">Bank Receipts ↕</th>
+                <th onclick="sortTable('reconTable',6)">Credit Notes ↕</th>
+                <th onclick="sortTable('reconTable',7)">Discounts ↕</th>
+                <th onclick="sortTable('reconTable',8)">Total Credits ↕</th>
+                <th onclick="sortTable('reconTable',9)">Outstanding ↕</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="reconBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="reconInfo">—</span>
+          <div class="pagination" id="reconPager"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Tab 2: Ageing Report ─────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-ageing">
+      <div class="chart-row">
+        <div class="chart-card">
+          <h4>Outstanding by Ageing Bucket</h4>
+          <canvas id="ageingBarChart"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Ageing Distribution</h4>
+          <div class="bucket-bars" id="bucketBars"></div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <span class="table-title">Ageing Report — Outstanding Invoices</span>
+          <input class="search-box" type="text" placeholder="🔍 Search…" oninput="filterTable('ageingTable',this.value)" />
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table" id="ageingTable">
+            <thead>
+              <tr>
+                <th onclick="sortTable('ageingTable',0)">Invoice Ref ↕</th>
+                <th onclick="sortTable('ageingTable',1)">Voucher No ↕</th>
+                <th onclick="sortTable('ageingTable',2)">Invoice Date ↕</th>
+                <th onclick="sortTable('ageingTable',3)">Buyer/Supplier ↕</th>
+                <th onclick="sortTable('ageingTable',4)">Days ↕</th>
+                <th onclick="sortTable('ageingTable',5)">Bucket ↕</th>
+                <th onclick="sortTable('ageingTable',6)">Invoice Amt ↕</th>
+                <th onclick="sortTable('ageingTable',7)">Credits ↕</th>
+                <th onclick="sortTable('ageingTable',8)">Outstanding ↕</th>
+              </tr>
+            </thead>
+            <tbody id="ageingBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="ageingInfo">—</span>
+          <div class="pagination" id="ageingPager"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Tab 3: Unadjusted Credits ───────────────────────────────── -->
+    <div class="tab-panel" id="tab-unmatched">
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <span class="table-title">Credits Not Linked to Invoices</span>
+          <input class="search-box" type="text" placeholder="🔍 Search…" oninput="filterTable('unmatchedTable',this.value)" />
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table" id="unmatchedTable">
+            <thead>
+              <tr>
+                <th onclick="sortTable('unmatchedTable',0)">Date ↕</th>
+                <th onclick="sortTable('unmatchedTable',1)">Voucher Type ↕</th>
+                <th onclick="sortTable('unmatchedTable',2)">Voucher No ↕</th>
+                <th onclick="sortTable('unmatchedTable',3)">Ref No ↕</th>
+                <th onclick="sortTable('unmatchedTable',4)">Narration ↕</th>
+                <th onclick="sortTable('unmatchedTable',5)">Amount ↕</th>
+                <th onclick="sortTable('unmatchedTable',6)">Category ↕</th>
+                <th onclick="sortTable('unmatchedTable',7)">Reason Not Matched ↕</th>
+              </tr>
+            </thead>
+            <tbody id="unmatchedBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="unmatchedInfo">—</span>
+          <div class="pagination" id="unmatchedPager"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Tab 4: Data Quality ──────────────────────────────────────── -->
+    <div class="tab-panel" id="tab-quality">
+      <div class="table-wrap">
+        <div class="table-toolbar">
+          <span class="table-title">Data Quality Exceptions</span>
+          <input class="search-box" type="text" placeholder="🔍 Search…" oninput="filterTable('qualityTable',this.value)" />
+        </div>
+        <div style="overflow-x:auto">
+          <table class="data-table" id="qualityTable">
+            <thead>
+              <tr>
+                <th onclick="sortTable('qualityTable',0)">Row # ↕</th>
+                <th onclick="sortTable('qualityTable',1)">Date ↕</th>
+                <th onclick="sortTable('qualityTable',2)">Voucher Type ↕</th>
+                <th onclick="sortTable('qualityTable',3)">Voucher Ref ↕</th>
+                <th onclick="sortTable('qualityTable',4)">Narration ↕</th>
+                <th onclick="sortTable('qualityTable',5)">Amount ↕</th>
+                <th onclick="sortTable('qualityTable',6)">Category ↕</th>
+                <th onclick="sortTable('qualityTable',7)">Issues ↕</th>
+              </tr>
+            </thead>
+            <tbody id="qualityBody"></tbody>
+          </table>
+        </div>
+        <div class="table-footer">
+          <span id="qualityInfo">—</span>
+          <div class="pagination" id="qualityPager"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /tab-content -->
+</div><!-- /dashboard -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="/static/js/app.js"></script>
+</body>
+</html>
